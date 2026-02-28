@@ -1,0 +1,24 @@
+fastapi==0.111.0
+uvicorn[standard]==0.29.0
+pydantic==2.7.0
+pydantic-settings==2.2.1
+
+# Firebase
+firebase-admin==6.5.0
+
+# Redis / Celery
+redis==5.0.4
+celery==5.4.0
+
+# ML
+tensorflow==2.16.1
+scikit-learn==1.4.2
+numpy==1.26.4
+
+# HTTP (NewsAPI aggregation)
+httpx==0.27.0
+
+# Auth
+python-jose[cryptography]==3.3.0
+passlib[bcrypt]==1.7.4
+python-multipart==0.0.9

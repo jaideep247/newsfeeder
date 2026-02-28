@@ -1,0 +1,48 @@
+# Node / React Native
+node_modules/
+.expo/
+dist/
+build/
+*.log
+.env
+.env.local
+.env.*.local
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.DS_Store
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+.venv/
+venv/
+env/
+*.egg-info/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ML models
+backend/models/*.h5
+backend/models/*.pb
+backend/models/saved_model/
+
+# Firebase
+google-services.json
+GoogleService-Info.plist
+firebase-adminsdk*.json
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Redis / Celery
+celerybeat-schedule
+celerybeat.pid
