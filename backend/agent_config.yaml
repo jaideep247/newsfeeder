@@ -1,0 +1,88 @@
+# Enterprise Support Agent Configuration
+# Edit thresholds and keywords here — no code changes needed.
+
+monitoring:
+  # Flapping: how many failures in what window triggers a grouped alert
+  flapping_threshold: 5           # failures before grouping
+  flapping_window_seconds: 3600   # sliding window (1 hour)
+
+  # ACK timeout: how long to wait for a success signal before auto-alerting
+  ack_timeout_seconds: 7200       # 2 hours
+
+  # Heartbeat schedule (24-hour clock, server local time)
+  heartbeat_hour: 8
+  heartbeat_minute: 0
+
+  # Audit log rotation
+  log_dir: "logs"
+  log_max_bytes: 10485760         # 10 MB per file
+  log_backup_count: 5
+
+  # Dashboard output path (relative to backend/)
+  dashboard_output: "reports/dashboard.html"
+
+  # SQLite state database path
+  state_db_path: "monitoring_state.db"
+
+alerting:
+  slack:
+    enabled: false
+    webhook_url: ""               # Set via env var SLACK_WEBHOOK_URL
+    channel: "#newsfeeder-alerts"
+    min_severity: "P1"            # P1 | P2 | INFO
+
+  teams:
+    enabled: false
+    webhook_url: ""               # Set via env var TEAMS_WEBHOOK_URL
+    min_severity: "P1"
+
+itsm:
+  servicenow:
+    enabled: false
+    instance_url: ""              # e.g. https://mycompany.service-now.com
+    username: ""
+    password: ""                  # Use env var SNOW_PASSWORD
+    assignment_group: "L2-Support"
+
+  jira:
+    enabled: false
+    base_url: ""                  # e.g. https://mycompany.atlassian.net
+    email: ""
+    api_token: ""                 # Use env var JIRA_TOKEN
+    project_key: "SUPP"
+    issue_type: "Bug"
+
+patterns:
+  # Regex patterns to extract object IDs from log/error text
+  article_id:   '(?i)article[_\s\-]?id[:\s=]+([A-Za-z0-9]{10,30})'
+  source_id:    '(?i)source[_\s\-]?id[:\s=]+([A-Za-z0-9_\-]{3,30})'
+  job_name:     '(?i)(?:task|job|celery)[_\s\-]?(?:name|id)?[:\s=]+([A-Za-z0-9_\-\.]{4,})'
+  error_code:   '(?i)(?:error|err)[_\s\-]?(?:code)?[:\s#=]+([A-Z0-9\-]{3,20})'
+  batch_id:     '(?i)batch[_\s\-]?(?:id|run)?[:\s=]+([A-Za-z0-9_\-]{4,30})'
+  url_hash:     '\b([0-9a-f]{20})\b'
+
+keywords:
+  critical:
+    - "CRITICAL"
+    - "P1"
+    - "outage"
+    - "data loss"
+    - "authentication failure"
+    - "database unavailable"
+    - "connection refused"
+    - "ingestion failed"
+  warning:
+    - "WARNING"
+    - "P2"
+    - "degraded"
+    - "slow response"
+    - "retry"
+    - "timeout"
+    - "rate limit"
+    - "cache miss"
+  info:
+    - "INFO"
+    - "resumed"
+    - "recovered"
+    - "completed"
+    - "ingested"

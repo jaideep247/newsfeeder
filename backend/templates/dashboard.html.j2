@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NewsFeed — Enterprise Support Dashboard</title>
+<style>
+  :root {
+    --bg: #0f1117; --surface: #1a1d27; --border: #2a2d3e;
+    --text: #e2e8f0; --muted: #8892a4;
+    --red: #ef4444; --yellow: #f59e0b; --green: #22c55e; --blue: #3b82f6;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; font-size: 14px; }
+  header { padding: 20px 32px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+  header h1 { font-size: 1.4rem; font-weight: 600; }
+  header .meta { color: var(--muted); font-size: 12px; text-align: right; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px; padding: 24px 32px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 20px; }
+  .card .label { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .8px; margin-bottom: 8px; }
+  .card .value { font-size: 2rem; font-weight: 700; }
+  .card.ok    .value { color: var(--green); }
+  .card.warn  .value { color: var(--yellow); }
+  .card.crit  .value { color: var(--red); }
+  .card.info  .value { color: var(--blue); }
+  section { padding: 0 32px 32px; }
+  section h2 { font-size: 1rem; font-weight: 600; margin-bottom: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; }
+  .toolbar { display: flex; gap: 10px; margin-bottom: 12px; }
+  .toolbar input { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; color: var(--text);
+                   padding: 6px 12px; font-size: 13px; width: 260px; outline: none; }
+  .toolbar input:focus { border-color: var(--blue); }
+  table { width: 100%; border-collapse: collapse; background: var(--surface); border-radius: 10px; overflow: hidden; }
+  thead th { background: var(--border); padding: 10px 14px; text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); }
+  tbody tr:hover { background: rgba(255,255,255,.03); }
+  td { padding: 10px 14px; border-top: 1px solid var(--border); vertical-align: top; max-width: 340px; word-break: break-word; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; }
+  .badge-P1   { background: rgba(239,68,68,.15);  color: var(--red); }
+  .badge-P2   { background: rgba(245,158,11,.15); color: var(--yellow); }
+  .badge-INFO { background: rgba(34,197,94,.15);  color: var(--green); }
+  .copy-btn { cursor: pointer; background: none; border: 1px solid var(--border); border-radius: 4px;
+              color: var(--muted); padding: 1px 6px; font-size: 11px; transition: .15s; }
+  .copy-btn:hover { border-color: var(--blue); color: var(--blue); }
+  .empty { color: var(--muted); padding: 24px; text-align: center; font-style: italic; }
+  .overdue-row { background: rgba(239,68,68,.05); }
+  footer { padding: 20px 32px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; text-align: center; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>NewsFeed &mdash; Enterprise Support Dashboard</h1>
+  <div class="meta">
+    Generated: {{ stats.generated_at }}<br>
+    Window: last {{ stats.window_hours }}h (since {{ stats.window_start }})
+  </div>
+</header>
+
+<!-- ── Summary Cards ───────────────────────────────────────────────── -->
+<div class="cards">
+  <div class="card info">
+    <div class="label">Events Processed</div>
+    <div class="value">{{ stats.total_events }}</div>
+  </div>
+  <div class="card ok">
+    <div class="label">Successes</div>
+    <div class="value">{{ stats.successes }}</div>
+  </div>
+  <div class="card {% if stats.failures > 0 %}crit{% else %}ok{% endif %}">
+    <div class="label">Failures</div>
+    <div class="value">{{ stats.failures }}</div>
+  </div>
+  <div class="card {% if stats.silent_failures > 0 %}warn{% else %}ok{% endif %}">
+    <div class="label">Silent Failures</div>
+    <div class="value">{{ stats.silent_failures }}</div>
+  </div>
+  <div class="card info">
+    <div class="label">Jobs Started</div>
+    <div class="value">{{ stats.starts }}</div>
+  </div>
+</div>
+
+<!-- ── Overdue ACK Warnings ─────────────────────────────────────────── -->
+<section>
+  <h2>⚠ Overdue ACK — Silent Failures ({{ overdue | length }})</h2>
+  {% if overdue %}
+  <table id="overdue-table">
+    <thead>
+      <tr>
+        <th>Event ID</th>
+        <th>Job Name</th>
+        <th>Sent At</th>
+        <th>Deadline</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in overdue %}
+      <tr class="overdue-row">
+        <td>
+          <code>{{ row.event_id }}</code>
+          <button class="copy-btn" onclick="copyText('{{ row.event_id }}')">copy</button>
+        </td>
+        <td>{{ row.job_name }}</td>
+        <td>{{ row.sent_at }}</td>
+        <td>{{ row.ack_deadline }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty">No overdue jobs — all events acknowledged within the timeout window.</div>
+  {% endif %}
+</section>
+
+<!-- ── Recent Failures ──────────────────────────────────────────────── -->
+<section>
+  <h2>Recent Failures ({{ failures | length }})</h2>
+
+  <div class="toolbar">
+    <input id="failure-filter" type="text" placeholder="Filter by job name, severity, or message…"
+           oninput="filterTable('failure-table', this.value)">
+  </div>
+
+  {% if failures %}
+  <table id="failure-table">
+    <thead>
+      <tr>
+        <th>Time</th>
+        <th>Severity</th>
+        <th>Job Name</th>
+        <th>Event ID</th>
+        <th>Message</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in failures %}
+      <tr>
+        <td style="white-space:nowrap; color: var(--muted);">{{ row.created_at[:19] }}</td>
+        <td><span class="badge badge-{{ row.severity }}">{{ row.severity }}</span></td>
+        <td>{{ row.job_name }}</td>
+        <td>
+          <code style="font-size:11px;">{{ row.event_id[:16] }}…</code>
+          <button class="copy-btn" onclick="copyText('{{ row.event_id }}')">copy</button>
+        </td>
+        <td>{{ row.message }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty">No failures recorded in this window.</div>
+  {% endif %}
+</section>
+
+<footer>
+  NewsFeed Enterprise Support Agent &mdash; Data Sovereignty: all data processed locally, no external transmissions.
+</footer>
+
+<script>
+function copyText(text) {
+  navigator.clipboard.writeText(text).catch(() => {
+    const el = document.createElement('textarea');
+    el.value = text;
+    document.body.appendChild(el);
+    el.select();
+    document.execCommand('copy');
+    document.body.removeChild(el);
+  });
+}
+
+function filterTable(tableId, query) {
+  const q = query.toLowerCase();
+  const rows = document.querySelectorAll('#' + tableId + ' tbody tr');
+  rows.forEach(row => {
+    row.style.display = row.textContent.toLowerCase().includes(q) ? '' : 'none';
+  });
+}
+
+// Auto-refresh every 60 seconds if the page is open
+setTimeout(() => location.reload(), 60000);
+</script>
+</body>
+</html>
