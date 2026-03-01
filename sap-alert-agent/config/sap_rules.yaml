@@ -1,0 +1,96 @@
+# config/sap_rules.yaml
+# Define what IMMEDIATELY matters in SAP alerts
+
+critical_keywords:
+  # System Down / Availability
+  - "system down"
+  - "instance not available"
+  - "ABAP runtime error"
+  - "short dump"
+  - "kernel panic"
+  - "work process terminated"
+  - "dispatcher stopped"
+
+  # Data & Processing Errors
+  - "failed to post"
+  - "posting error"
+  - "document not created"
+  - "batch job failed"
+  - "background job aborted"
+  - "update terminated"
+  - "SM13"                      # Update records error transaction
+  - "SM21"                      # System log errors
+
+  # Interface & Integration
+  - "idoc failed"
+  - "idoc error"
+  - "RFC connection failed"
+  - "BAPI error"
+  - "PI/PO error"
+  - "integration failed"
+  - "XI message failed"
+  - "missing acknowledgement"
+  - "no acknowledgement received"
+  - "acknowledgement overdue"
+  - "delivery failed"
+  - "goods receipt error"
+
+  # Financial / Critical Business
+  - "payment run failed"
+  - "payroll error"
+  - "period close failed"
+  - "month end"
+  - "fiscal year"
+  - "dunning failed"
+  - "clearing failed"
+
+  # Database & Performance
+  - "database error"
+  - "ORA-"                      # Oracle errors
+  - "DB connect failed"
+  - "tablespace full"
+  - "lock entry"
+  - "enqueue failed"
+  - "memory overflow"
+  - "swap space"
+
+warning_keywords:
+  - "warning"
+  - "threshold exceeded"
+  - "slow performance"
+  - "long running job"
+  - "queue depth"
+  - "retry"
+  - "delayed"
+  - "high memory"
+  - "certificate expiring"
+  - "license expiring"
+  - "transport error"
+
+skip_keywords:
+  - "successfully completed"
+  - "job finished successfully"
+  - "completed without errors"
+  - "scheduled successfully"
+  - "test notification"
+  - "FYI"
+  - "newsletter"
+  - "meeting invite"
+
+# SAP sender domains to monitor
+trusted_sap_senders:
+  - "sap@yourdomain.com"
+  - "solman@yourdomain.com"        # Solution Manager
+  - "ccms@yourdomain.com"          # CCMS Alerts
+  - "basisteam@yourdomain.com"
+  - "noreply-sap@yourdomain.com"
+  - "@sap.com"
+
+# Missing acknowledgement SLA windows (minutes)
+ack_sla_windows:
+  IDoc:         30
+  RFC:          15
+  Payment:      60
+  GoodsReceipt: 45
+  Invoice:      60
+  Payroll:      120
