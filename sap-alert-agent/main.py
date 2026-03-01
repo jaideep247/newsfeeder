@@ -8,10 +8,9 @@ Runs on a 2-minute poll cycle:
   3. Triage with RuleEngine (fast, no API cost)
   4. Escalate ambiguous emails to AIClassifier (OpenAI)
   5. Score with PriorityScorer
-  6. Dispatch CRITICAL/HIGH alerts to Slack
-  7. Auto-create tickets for CRITICAL alerts
-  8. Persist to SQLite
-  9. Build and send HTML digest at configured times
+  6. Dispatch CRITICAL/HIGH alerts to Slack immediately
+  7. Persist to SQLite
+  8. Post digest to Slack at configured times (default 08:00 and 16:00)
 """
 import logging
 import os
@@ -35,7 +34,6 @@ from triage.ai_classifier import AIClassifier
 from triage.priority_scorer import PriorityScorer
 from dispatcher.slack_notifier import SlackNotifier
 from dispatcher.digest_builder import DigestBuilder
-from dispatcher.ticket_creator import TicketCreator
 
 logging.basicConfig(
     level=logging.INFO,
@@ -59,15 +57,11 @@ class SAPAlertAgent:
             api_key=CONFIG["openai_api_key"],
             model=CONFIG.get("openai_model", "gpt-4o-mini"),
         )
-        self.scorer        = PriorityScorer()
-        self.slack         = SlackNotifier(CONFIG["slack_webhook"])
-        self.digest        = DigestBuilder()
-        self.ticket        = TicketCreator(
-            servicenow_config=CONFIG.get("servicenow", {}),
-            jira_config=CONFIG.get("jira", {}),
-        )
-        self.db            = self._init_db()
-        self.daily_alerts  = []   # Buffer for digest
+        self.scorer       = PriorityScorer()
+        self.slack        = SlackNotifier(CONFIG["slack_webhook"])
+        self.digest       = DigestBuilder()
+        self.db           = self._init_db()
+        self.daily_alerts = []   # Buffer for digest
 
     # ── DB setup ──────────────────────────────────────────────────────────────
 
@@ -87,7 +81,6 @@ class SAPAlertAgent:
                 sla_risk     INTEGER,
                 confidence   REAL,
                 score        REAL,
-                ticket_url   TEXT,
                 processed_at TEXT
             )
         """)
@@ -132,8 +125,7 @@ class SAPAlertAgent:
                 # Score for ranking within buckets
                 scored = self.scorer.score(triage, email.get("received_at", ""))
 
-                # Dispatch
-                ticket_url = None
+                # Dispatch — immediate Slack ping for CRITICAL and HIGH
                 if triage.priority in (Priority.CRITICAL, Priority.HIGH):
                     self.slack.send_alert(email, triage)
                     logger.warning(
@@ -141,11 +133,8 @@ class SAPAlertAgent:
                         f"(score={scored.score}) → {triage.action_required}"
                     )
 
-                if triage.priority == Priority.CRITICAL:
-                    ticket_url = self.ticket.create_ticket(email, triage)
-
-                # Persist and buffer
-                self._save_alert(email, triage, scored.score, ticket_url)
+                # Persist and buffer for digest
+                self._save_alert(email, triage, scored.score)
                 self.daily_alerts.append((email, triage))
 
             except Exception as e:
@@ -154,31 +143,21 @@ class SAPAlertAgent:
     # ── Digest ────────────────────────────────────────────────────────────────
 
     def send_digest(self):
-        """Send daily digest at configured times."""
+        """Post digest to Slack and save HTML copy to disk."""
         if not self.daily_alerts:
             logger.info("Digest: no alerts to summarise")
             return
 
-        html = self.digest.build_html_digest(self.daily_alerts)
-        logger.info(f"Digest built: {len(self.daily_alerts)} alerts")
+        logger.info(f"Sending digest: {len(self.daily_alerts)} alerts")
 
-        # If SMTP config is provided, send it
-        smtp_cfg = CONFIG.get("smtp", {})
-        if smtp_cfg.get("host"):
-            self.digest.send_via_smtp(
-                alerts    = self.daily_alerts,
-                smtp_host = smtp_cfg["host"],
-                smtp_port = int(smtp_cfg.get("port", 587)),
-                username  = smtp_cfg["username"],
-                password  = smtp_cfg["password"],
-                from_addr = smtp_cfg["from"],
-                to_addrs  = smtp_cfg["to"],
-            )
-        else:
-            # Fall back to writing digest to disk
-            digest_path = ROOT / "data" / f"digest_{datetime.utcnow().strftime('%Y%m%d_%H%M')}.html"
-            digest_path.write_text(html, encoding="utf-8")
-            logger.info(f"Digest saved to {digest_path}")
+        # Post to Slack (summary + per-priority blocks)
+        self.slack.send_digest(self.daily_alerts)
+
+        # Also save an HTML copy locally for reference
+        html = self.digest.build_html_digest(self.daily_alerts)
+        digest_path = ROOT / "data" / f"digest_{datetime.utcnow().strftime('%Y%m%d_%H%M')}.html"
+        digest_path.write_text(html, encoding="utf-8")
+        logger.info(f"HTML digest saved to {digest_path}")
 
         self.daily_alerts.clear()
 
@@ -190,12 +169,12 @@ class SAPAlertAgent:
         )
         return cur.fetchone() is not None
 
-    def _save_alert(self, email: dict, triage, score: float, ticket_url=None):
+    def _save_alert(self, email: dict, triage, score: float):
         self.db.execute("""
             INSERT OR IGNORE INTO alerts
             (email_id, subject, sender, priority, category, action,
-             sla_risk, confidence, score, ticket_url, processed_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             sla_risk, confidence, score, processed_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (
             email["email_id"],
             email["subject"][:200],
@@ -206,7 +185,6 @@ class SAPAlertAgent:
             int(triage.sla_breach_risk),
             round(triage.confidence, 4),
             round(score, 2),
-            ticket_url,
             datetime.utcnow().isoformat(),
         ))
         self.db.commit()
