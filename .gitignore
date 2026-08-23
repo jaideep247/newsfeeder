@@ -46,3 +46,8 @@ firebase-adminsdk*.json
 # Redis / Celery
 celerybeat-schedule
 celerybeat.pid
+
+# Enterprise monitoring — runtime artifacts (never commit)
+backend/monitoring_state.db
+backend/logs/
+backend/reports/
