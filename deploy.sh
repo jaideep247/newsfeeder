@@ -15,11 +15,12 @@ set -euo pipefail
 
 # ── Configuration ─────────────────────────────────────────────────────────────
 DEPLOY_HOST="${DEPLOY_HOST:-api.dhitree.com}"
-DEPLOY_USER="${DEPLOY_USER:-ubuntu}"          # SSH user on the server
+DEPLOY_USER="${DEPLOY_USER:-jaideep.sharma}"  # SSH user on the server
 DEPLOY_PORT="${DEPLOY_SSH_PORT:-22}"          # SSH port
 APP_DIR="${APP_DIR:-/opt/newsfeeder}"         # Path on server where repo lives
 BRANCH="${BRANCH:-main}"
 COMPOSE_FILE="docker-compose.yml"
+REPO_URL="https://github.com/jaideepdhitree/devrepository"
 
 # Monitoring portal health check
 PORTAL_URL="http://${DEPLOY_HOST}:8443"
@@ -92,10 +93,15 @@ deploy() {
   PREV_COMMIT=$(ssh_run "cd ${APP_DIR} && git rev-parse --short HEAD 2>/dev/null || echo none")
   log "Previous commit: ${PREV_COMMIT}"
 
-  # ── 2. Pull latest code on server
+  # ── 2. Pull latest code on server (clone first if repo not present)
   log "Pulling branch '${BRANCH}' on ${DEPLOY_HOST}:${APP_DIR}..."
   ssh_run "
     set -e
+    if [ ! -d '${APP_DIR}/.git' ]; then
+      echo 'Repository not found — cloning from ${REPO_URL}...'
+      mkdir -p '${APP_DIR}'
+      git clone '${REPO_URL}' '${APP_DIR}'
+    fi
     cd ${APP_DIR}
     git fetch origin
     git checkout ${BRANCH}
