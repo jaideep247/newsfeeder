@@ -14,6 +14,19 @@ services:
       - ./backend:/app
     command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
 
+  monitoring:
+    build: ./backend
+    ports:
+      - "8443:8443"
+    environment:
+      - REDIS_URL=redis://redis:6379/0
+      - FIREBASE_CREDENTIALS=/run/secrets/firebase
+    depends_on:
+      - redis
+    volumes:
+      - ./backend:/app
+    command: uvicorn main:app --host 0.0.0.0 --port 8443 --reload
+
   worker:
     build: ./backend
     environment:
