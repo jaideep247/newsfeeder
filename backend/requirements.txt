@@ -26,3 +26,7 @@ python-multipart==0.0.9
 # Enterprise monitoring layer
 pyyaml==6.0.1          # YAML config (agent_config.yaml)
 jinja2==3.1.4          # HTML dashboard templating
+
+# Test harness
+pytest==8.2.2
+pytest-mock==3.14.0

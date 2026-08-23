@@ -33,12 +33,13 @@ class StateDB:
                 """
                 CREATE TABLE IF NOT EXISTS job_events (
                     id          INTEGER PRIMARY KEY AUTOINCREMENT,
-                    event_id    TEXT    NOT NULL UNIQUE,   -- caller-supplied idempotency key
+                    event_id    TEXT    NOT NULL,   -- caller-supplied idempotency key
                     job_name    TEXT    NOT NULL,
                     event_type  TEXT    NOT NULL,          -- 'start' | 'success' | 'failure'
                     severity    TEXT    NOT NULL DEFAULT 'INFO',  -- P1 | P2 | INFO
                     message     TEXT,
-                    created_at  TEXT    NOT NULL           -- ISO-8601 UTC
+                    created_at  TEXT    NOT NULL,          -- ISO-8601 UTC
+                    UNIQUE (event_id, event_type)          -- allow same id for start+success
                 );
 
                 CREATE INDEX IF NOT EXISTS idx_job_events_job
